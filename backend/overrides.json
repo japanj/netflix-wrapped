@@ -1,0 +1,4 @@
+{
+  "_comment": "Fix bad TMDB matches. Per title use either {\"query\": \"better search text\"} or {\"genres\": [...], \"media_type\": \"tv\"}. Overrides always win over the cache.",
+  "WWE Elimination Chamber": {"genres": ["Action", "Drama"], "media_type": "movie"}
+}

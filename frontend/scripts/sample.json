@@ -1,0 +1,7 @@
+{"year":2026,"available_years":[2025,2026],
+ "totals":{"views":277,"days_watched":71,"movies_watched":3,"unique_movies":3,"series_episodes":274,"unique_series":13},
+ "monthly":[{"month":1,"count":0},{"month":2,"count":2},{"month":3,"count":1},{"month":4,"count":2},{"month":5,"count":1},{"month":6,"count":0},{"month":7,"count":0},{"month":8,"count":38},{"month":9,"count":135},{"month":10,"count":95},{"month":11,"count":3},{"month":12,"count":0}],
+ "weekday":[{"day":"Monday","count":23},{"day":"Tuesday","count":33},{"day":"Wednesday","count":37},{"day":"Thursday","count":39},{"day":"Friday","count":53},{"day":"Saturday","count":40},{"day":"Sunday","count":52}],
+ "longest_streak":{"start_date":"2026-09-23","end_date":"2026-10-09","days":17},
+ "top_titles":[{"title":"Hunter X Hunter (2011)","plays":120,"kind":"series","last_watched":"2026-10-31"},{"title":"Haikyu!!","plays":60,"kind":"series","last_watched":"2026-09-30"},{"title":"WWE NXT","plays":22,"kind":"series","last_watched":"2026-11-18"},{"title":"Monster","plays":18,"kind":"series","last_watched":"2026-10-08"},{"title":"Love Hard","plays":1,"kind":"movie","last_watched":"2026-11-16"}],
+ "genres":{"by_views":[{"genre":"Animation","count":200},{"genre":"Drama","count":150},{"genre":"Action","count":80},{"genre":"Comedy","count":60},{"genre":"Science Fiction","count":20}],"by_unique_titles":[],"top_genre":"Animation","unmatched_titles":[]}}

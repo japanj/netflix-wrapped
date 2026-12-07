@@ -1,0 +1,20 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+__pycache__/
+.pytest_cache/
+
+# Virtual environments
+.venv
+
+.env
+
+# local TMDB cache. To ship a pre-filled cache to Render, copy it to seed/tmdb.db and commit that instead
+.cache/
+
+.DS_Store
+.idea/

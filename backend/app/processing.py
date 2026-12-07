@@ -1,0 +1,39 @@
+"""Steps 1-4 of the notebook: load, parse dates, split movies/series, derive fields."""
+import io
+
+import pandas as pd
+
+
+def load_viewing_history(raw: bytes) -> pd.DataFrame:
+    df = pd.read_csv(io.BytesIO(raw))
+    if not {"Title", "Date"}.issubset(df.columns):
+        raise ValueError("CSV must contain 'Title' and 'Date' columns")
+    df = df[["Title", "Date"]].dropna().copy()
+    df["Date"] = _parse_dates(df["Date"])
+    df = df.dropna(subset=["Date"])
+    df["Month"] = df["Date"].dt.month
+    df["Year"] = df["Date"].dt.year
+    df["Day of week"] = df["Date"].dt.day_of_week  # 0 = Monday
+    return df
+
+
+def _parse_dates(s: pd.Series) -> pd.Series:
+    """Netflix exports dd/mm/yyyy or mm/dd/yy depending on account region.
+    Try each format on the whole column and keep the one that parses most rows."""
+    best, best_ok = None, -1
+    for fmt in ("%d/%m/%Y", "%m/%d/%y", "%m/%d/%Y", "%d/%m/%y", "%Y-%m-%d"):
+        parsed = pd.to_datetime(s, format=fmt, errors="coerce")
+        ok = parsed.notna().sum()
+        if ok > best_ok:
+            best, best_ok = parsed, ok
+    return best
+
+
+def split_movies_series(df: pd.DataFrame, year: int):
+    """Titles containing ':' are series episodes; the rest are movies."""
+    selected = df[df["Year"] == year].copy()
+    is_series = selected["Title"].str.contains(":", regex=False)
+    movies = selected[~is_series].copy()
+    series = selected[is_series].copy()
+    series["Show"] = series["Title"].str.split(":").str[0].str.strip()
+    return selected, movies, series
