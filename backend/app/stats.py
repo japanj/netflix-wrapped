@@ -40,19 +40,33 @@ def longest_streak(selected: pd.DataFrame) -> dict | None:
     }
 
 
-def top_titles(movies: pd.DataFrame, series: pd.DataFrame, n: int = 5) -> list[dict]:
-    """Movies by title, series by show name; ranked by plays, then most recently watched."""
+def top_series(series: pd.DataFrame, n: int = 5) -> list[dict]:
+    """Shows ranked by episodes watched, ties broken by most recently watched."""
+    g = (series.groupby("Show")
+         .agg(plays=("Date", "size"), last=("Date", "max"))
+         .reset_index()
+         .sort_values(["plays", "last"], ascending=False)
+         .head(n))
+    return [{"title": r.Show, "plays": int(r.plays), "last_watched": r.last.date().isoformat()}
+            for r in g.itertuples()]
+
+
+def recent_movies(movies: pd.DataFrame, n: int = 5) -> list[dict]:
+    m = movies.sort_values("Date", ascending=False).drop_duplicates("Title").head(n)
+    return [{"title": r.Title, "date": r.Date.date().isoformat()} for r in m.itertuples()]
+
+
+def first_last(movies: pd.DataFrame, series: pd.DataFrame) -> dict | None:
     allv = pd.concat([
         movies.assign(key=movies["Title"], kind="movie"),
         series.assign(key=series["Show"], kind="series"),
     ])
-    g = (allv.groupby("key")
-         .agg(plays=("Date", "size"), last=("Date", "max"), kind=("kind", "first"))
-         .reset_index()
-         .sort_values(["plays", "last"], ascending=False)
-         .head(n))
-    return [{"title": r.key, "plays": int(r.plays), "kind": r.kind,
-             "last_watched": r.last.date().isoformat()} for r in g.itertuples()]
+    if allv.empty:
+        return None
+    # The CSV is newest-first, so reverse it first: same-day ties then stay chronological.
+    allv = allv.iloc[::-1].sort_values("Date", kind="stable")
+    pick = lambda r: {"title": r.key, "kind": r.kind, "date": r.Date.date().isoformat()}
+    return {"first": pick(allv.iloc[0]), "last": pick(allv.iloc[-1])}
 
 
 def genre_stats(

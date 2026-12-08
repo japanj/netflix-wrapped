@@ -32,7 +32,10 @@ def test_wrapped(monkeypatch):
     assert d["longest_streak"]["days"] == 3
     assert d["genres"]["top_genre"] == "Drama"
     assert d["genres"]["unmatched_titles"] == ["Unknown Thing"]
-    assert d["top_titles"][0]["title"] == "WWE NXT" and d["top_titles"][0]["plays"] == 2
+    assert d["top_series"][0] == {"title": "WWE NXT", "plays": 2, "last_watched": "2026-11-19"}
+    assert [m["title"] for m in d["recent_movies"]] == ["Unknown Thing", "Love Hard"]
+    assert d["first_last"]["first"]["title"] == "Love Hard"
+    assert d["first_last"]["last"]["title"] == "Unknown Thing"    
     assert d["top_titles"][0]["last_watched"] == "2026-11-19"
     assert d["available_years"] == [2025, 2026]
 

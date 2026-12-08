@@ -2,6 +2,7 @@
 import io
 
 import pandas as pd
+import re
 
 
 def load_viewing_history(raw: bytes) -> pd.DataFrame:
@@ -29,11 +30,32 @@ def _parse_dates(s: pd.Series) -> pd.Series:
     return best
 
 
+# def split_movies_series(df: pd.DataFrame, year: int):
+#     """Titles containing ':' are series episodes; the rest are movies."""
+#     selected = df[df["Year"] == year].copy()
+#     is_series = selected["Title"].str.contains(":", regex=False)
+#     movies = selected[~is_series].copy()
+#     series = selected[is_series].copy()
+#     series["Show"] = series["Title"].str.split(":").str[0].str.strip()
+#     return selected, movies, series
+
+# "Show: "Episode name"", "Show: Season 2: ...", "Show: Episode 3" -> series
+EPISODE_HINT = re.compile(r':\s*"|:\s*(?:season|series|episode)\b', re.IGNORECASE)
 def split_movies_series(df: pd.DataFrame, year: int):
-    """Titles containing ':' are series episodes; the rest are movies."""
+    """A title with a colon is a series if any of these hold:
+    - it has 2+ colons (Show: Season 1: Episode)
+    - a quote or Season/Series/Episode follows the colon (Monster: "CHAPTER 25")
+    - the text before the colon is shared by 2+ different titles in the whole history
+    Everything else is a movie, so "Dune: Part Two" stays a movie."""
+    title = df["Title"]
+    prefix = title.str.split(":").str[0].str.strip()
+    shared = title.groupby(prefix).transform("nunique") >= 2
+    is_series_all = title.str.contains(":", regex=False) & (
+        (title.str.count(":") >= 2) | title.str.contains(EPISODE_HINT) | shared
+    )
     selected = df[df["Year"] == year].copy()
-    is_series = selected["Title"].str.contains(":", regex=False)
-    movies = selected[~is_series].copy()
+    is_series = is_series_all[selected.index]
+    movies = selected[not is_series].copy()
     series = selected[is_series].copy()
     series["Show"] = series["Title"].str.split(":").str[0].str.strip()
     return selected, movies, series

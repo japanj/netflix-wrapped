@@ -47,6 +47,8 @@ async def wrapped(
         "monthly": stats.monthly(selected),
         "weekday": stats.weekday(selected),
         "longest_streak": stats.longest_streak(selected),
-        "top_titles": stats.top_titles(movies, series),
+        "top_series": stats.top_series(series),
+        "recent_movies": stats.recent_movies(movies),
+        "first_last": stats.first_last(movies, series),
         "genres": stats.genre_stats(movies, series, title_info),
     }
