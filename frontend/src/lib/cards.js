@@ -314,27 +314,52 @@ function overview(ctx, d) {
     965,
     { size: 84, weight: 800 },
   );
-  spaced(ctx, `Your top ${Math.min(5, d.top_series.length)} shows`, MX, 1111, {
-    size: 30,
-    color: "#CFCFCF",
-  });
-  spaced(ctx, "Last watched", RX, 1111, {
-    size: 20,
-    spacing: 0.2,
-    align: "right",
-  });
-  d.top_series.slice(0, 5).forEach((t, i) => {
-    const y = 1203 + i * 70;
-    text(ctx, String(i + 1), MX, y, { size: 40, weight: 800, color: RED });
-    setFont(ctx, 38, 500);
-    const title = truncate(ctx, t.title, 560);
-    text(ctx, title, 195, y, { size: 38, weight: 500 });
-    text(ctx, fmtDate(t.last_watched), RX, y - 2, {
+  if ((viewerType(t) === 'Series Binger') | (viewerType(t) === 'Balanced Watcher')) {
+    spaced(ctx, `Your top ${Math.min(5, d.top_series.length)} shows`, MX, 1111, {
       size: 30,
-      color: GREY,
+      color: "#CFCFCF",
+    });
+    spaced(ctx, "Last watched", RX, 1111, {
+      size: 20,
+      spacing: 0.2,
       align: "right",
     });
-  });
+    d.top_series.slice(0, 5).forEach((t, i) => {
+      const y = 1203 + i * 70;
+      text(ctx, String(i + 1), MX, y, { size: 40, weight: 800, color: RED });
+      setFont(ctx, 38, 500);
+      const title = truncate(ctx, t.title, 560);
+      text(ctx, title, 195, y, { size: 38, weight: 500 });
+      text(ctx, fmtDate(t.last_watched), RX, y - 2, {
+        size: 30,
+        color: GREY,
+        align: "right",
+      });
+    });
+  }
+  else {
+    spaced(ctx, `Latest watched ${Math.min(5, d.recent_movies.slice(0,5).length)} movies`, MX, 1111, {
+      size: 30,
+      color: "#CFCFCF",
+    });
+    spaced(ctx, "Watched on", RX, 1111, {
+      size: 20,
+      spacing: 0.2,
+      align: "right",
+    });
+    d.recent_movies.slice(0,5).forEach((t, i) => {
+      const y = 1203 + i * 70;
+      text(ctx, String(i + 1), MX, y, { size: 40, weight: 800, color: RED });
+      setFont(ctx, 38, 500);
+      const title = truncate(ctx, t.title, 560);
+      text(ctx, title, 195, y, { size: 38, weight: 500 });
+      text(ctx, fmtDate(t.date), RX, y - 2, {
+        size: 30,
+        color: GREY,
+        align: "right",
+      });
+    });
+  }
 }
 
 function firstLast(ctx, d) {

@@ -2,8 +2,9 @@
   import "@fontsource/figtree/500.css";
   import "@fontsource/figtree/700.css";
   import "@fontsource/figtree/800.css";
-  import { fetchWrapped } from "../lib/api.js";
+  import { fetchGenres } from "../lib/api.js";
   import { renderCards } from "../lib/cards.js";
+  import { parseHistory, availableYears, titlesForYear, buildWrapped } from "../lib/wrapped.js";
   import {
     Footer,
     FooterBrand,
@@ -35,18 +36,30 @@
   let latest = 0;
   let lastData = null;
 
-  async function load(f, y) {
+  let rows = [];
+  const genreCache = new Map(); // title -> genres, so changing year only asks for new titles
+
+  async function build(y) {
     const run = ++latest;
     error = "";
     loading = true;
     slow = false;
-    const timer = setTimeout(() => (slow = true), 4000);
+    const timer = setTimeout(() => (slow = true), 6000);
     try {
-      const data = await fetchWrapped(f, y);
-      if (run !== latest) return;
-      file = f;
-      year = data.year;
-      years = [...data.available_years].reverse();
+      const keys = titlesForYear(rows, y);
+      const missing = keys.filter((k) => !genreCache.has(k));
+      if (missing.length) {
+        const info = await fetchGenres(missing);
+        if (run !== latest) return;
+        for (const k of missing)
+          genreCache.set(k, Object.hasOwn(info, k) ? info[k] : null);
+      }
+      const data = buildWrapped(
+        rows,
+        y,
+        new Map(keys.map((k) => [k, genreCache.get(k)])),
+      );
+      year = y;
       await Promise.all([
         document.fonts.load("800 100px Figtree"),
         document.fonts.load("700 40px Figtree"),
@@ -63,6 +76,20 @@
     }
   }
 
+  async function pick(f) {
+    if (!f) return;
+    try {
+      rows = parseHistory(await f.text());
+    } catch (e) {
+      error = e.message;
+      return;
+    }
+    file = f;
+    years = availableYears(rows).reverse();
+    await build(years[0]);
+  }
+  const onYear = () => build(year);
+
   // whole-site theme
   $effect(() => {
     document.documentElement.dataset.theme = theme;
@@ -73,9 +100,6 @@
     const t = theme;
     if (lastData) cards = renderCards(lastData, makeCanvas, t);
   });
-
-  const pick = (f) => f && load(f, null);
-  const onYear = () => load(file, year);
 
   function attach(node, canvas) {
     node.appendChild(canvas);

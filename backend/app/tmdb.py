@@ -80,7 +80,9 @@ async def get_title_info(titles: list[str]) -> dict[str, dict | None]:
             result[t] = cached[t][1]
         else:
             todo.append(t)
-
+    if len(todo) > config.MAX_NEW_LOOKUPS:
+        skipped, todo = todo[config.MAX_NEW_LOOKUPS:], todo[:config.MAX_NEW_LOOKUPS]
+        result.update({t: None for t in skipped})  # not cached; retried on a later request
     if todo:
         sem = asyncio.Semaphore(config.TMDB_CONCURRENCY)
         async with httpx.AsyncClient(headers=_headers(), timeout=15) as client:

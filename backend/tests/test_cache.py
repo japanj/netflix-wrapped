@@ -5,6 +5,7 @@ from app import cache, config, tmdb
 
 def test_cache_and_overrides(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CACHE_PATH", tmp_path / "c.db")
+    monkeypatch.setattr(config, "TURSO_URL", "")
     monkeypatch.setattr(config, "OVERRIDES_PATH", tmp_path / "o.json")
     (tmp_path / "o.json").write_text('{"Fixed Show": {"genres": ["Drama"], "media_type": "tv"}}')
     calls = []
