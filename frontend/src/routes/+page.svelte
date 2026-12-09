@@ -4,7 +4,6 @@
   import "@fontsource/figtree/800.css";
   import { fetchWrapped } from "../lib/api.js";
   import { renderCards } from "../lib/cards.js";
-  import "../app.css";
   import {
     Footer,
     FooterBrand,
@@ -13,7 +12,9 @@
     FooterLink,
     FooterLinkGroup,
   } from "flowbite-svelte";
+  import "../app.css";
 
+  let theme = $state("classic");
   let file = $state(null);
   let year = $state(null);
   let years = $state([]);
@@ -31,13 +32,18 @@
     return c;
   };
 
+  let latest = 0;
+  let lastData = null;
+
   async function load(f, y) {
+    const run = ++latest;
     error = "";
     loading = true;
     slow = false;
-    const timer = setTimeout(() => (slow = true), 4000); // free hosts can take ~1 min to wake up
+    const timer = setTimeout(() => (slow = true), 4000);
     try {
       const data = await fetchWrapped(f, y);
+      if (run !== latest) return;
       file = f;
       year = data.year;
       years = [...data.available_years].reverse();
@@ -46,21 +52,41 @@
         document.fonts.load("700 40px Figtree"),
         document.fonts.load("500 40px Figtree"),
       ]).catch(() => {});
-      cards = renderCards(data, makeCanvas);
+      if (run !== latest) return;
+      lastData = data;
+      cards = renderCards(data, makeCanvas, theme);
     } catch (e) {
-      error = e.message;
+      if (run === latest) error = e.message;
     } finally {
       clearTimeout(timer);
-      loading = false;
+      if (run === latest) loading = false;
     }
   }
+
+  // whole-site theme
+  $effect(() => {
+    document.documentElement.dataset.theme = theme;
+  });
+
+  // redraw cards when the theme changes
+  $effect(() => {
+    const t = theme;
+    if (lastData) cards = renderCards(lastData, makeCanvas, t);
+  });
 
   const pick = (f) => f && load(f, null);
   const onYear = () => load(file, year);
 
   function attach(node, canvas) {
     node.appendChild(canvas);
-    return { destroy: () => canvas.remove() };
+    return {
+      update(next) {
+        canvas.remove();
+        canvas = next;
+        node.appendChild(canvas);
+      },
+      destroy: () => canvas.remove(),
+    };
   }
 
   function download(c, i) {
@@ -77,11 +103,24 @@
 </script>
 
 <main>
+  <div class="seg" role="radiogroup" aria-label="Card colour theme">
+    {#each [{ id: "classic", label: "Classic", color: "#E50914" }, { id: "colourblind", label: "Colour-blind friendly", color: "#E69F00" }] as opt}
+      <button
+        type="button"
+        role="radio"
+        aria-checked={theme === opt.id}
+        class:active={theme === opt.id}
+        onclick={() => (theme = opt.id)}
+      >
+        <span class="dot" style="background:{opt.color}"></span>
+        {opt.label}
+      </button>
+    {/each}
+  </div>
   <h1>My Netflix <span>Wrapped</span></h1>
   <p class="lead">
     Drop in your viewing history and get your Netflix wrapped cards.
   </p>
-
   <button
     type="button"
     class="drop"
@@ -101,7 +140,10 @@
     {file
       ? `Loaded: ${file.name} — drop another file to replace`
       : "Drop NetflixViewingHistory.csv here or click here to choose it"}
-    <small>* How to get view activity: Go to Account → Edit settings → Privacy and data settings → Viewing activity → Download all</small>
+    <small>
+      * How to get view activity: Go to Account → Edit settings → Privacy and
+      data settings → Viewing activity → Download all
+    </small>
   </button>
   <input
     type="file"
@@ -111,8 +153,9 @@
     onchange={(e) => pick(e.target.files[0])}
   />
   <p class="privacy">
-    Note: The file is sent to the backend only to look up genres. The viewing activitty log isn’t stored;
-    only title of movies/shows and its genre are cached.
+    Note: The file is sent to the backend only to look up genres. The viewing
+    activity log isn’t stored; only title of movies/shows and its genre are
+    cached.
   </p>
 
   {#if loading}
@@ -137,7 +180,7 @@
       <button class="primary" onclick={downloadAll}>Download all cards</button>
     </div>
     <div class="grid">
-      {#each cards as c, i (c.id + year)}
+      {#each cards as c, i (c.id)}
         <figure>
           <div class="host" use:attach={c.canvas}></div>
           <button class="primary" onclick={() => download(c, i)}>
@@ -147,21 +190,47 @@
       {/each}
     </div>
   {/if}
-  <Footer
-    class="absolute start-0 bottom-0 z-20 w-full bg-black flex justify-center"
-  >
-    <div class="w-full flex flex-col justify-center items-center text-sm font-normal text-white-500">
+  <Footer class="w-full bg-transparent flex justify-center">
+    <div
+      class="w-full flex flex-col justify-center items-center text-sm font-normal text-white-500"
+    >
       <FooterCopyright class="text-white" href="/" by="japanj" year={2026} />
-      <p>This website uses the genre data from TMDB (<a href="https://www.themoviedb.org" class="hover:underline">https://www.themoviedb.org</a>).</p>
+      <p>
+        This website uses the genre data from TMDB (<a
+          href="https://www.themoviedb.org"
+          class="hover:underline"
+        >
+          https://www.themoviedb.org
+        </a>).
+      </p>
     </div>
   </Footer>
 </main>
 
 <style>
+  :global(:root),
+  :global(:root[data-theme="classic"]) {
+    --bg: #000;
+    --surface: #1f1f1f;
+    --surface-2: #1a1a1a;
+    --text: #fff;
+    --muted: #b8b8b8;
+    --accent: #e50914;
+    --on-accent: #fff;
+  }
+  :global(:root[data-theme="colourblind"]) {
+    --bg: #050d14;
+    --surface: #12232f;
+    --surface-2: #0e1c26;
+    --text: #fff;
+    --muted: #b8c7d3;
+    --accent: #e69f00;
+    --on-accent: #000;
+  }
   :global(body) {
     margin: 0;
-    background: #000;
-    color: #fff;
+    background: var(--bg);
+    color: var(--text);
     font-family: Figtree, system-ui, sans-serif;
     min-height: 100vh;
   }
@@ -180,7 +249,7 @@
     margin: 0 0 16px;
   }
   h1 span {
-    color: #e50914;
+    color: var(--accent);
   }
   .lead {
     font-size: 18px;
@@ -193,9 +262,9 @@
     font: inherit;
     font-weight: 700;
     font-size: 18px;
-    color: #fff;
+    color: var(--text);
     background: transparent;
-    border: 3px dashed #e50914;
+    border: 3px dashed var(--accent);
     border-radius: 20px;
     padding: 40px 24px;
     cursor: pointer;
@@ -203,14 +272,14 @@
   .drop:hover,
   .drop.over,
   .drop:focus-visible {
-    background: rgba(229, 9, 20, 0.12);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
     outline: none;
   }
   small {
     display: block;
     margin-top: 10px;
     font-weight: 500;
-    color: #b8b8b8;
+    color: var(--muted);
   }
   .privacy {
     font-size: 14px;
@@ -242,16 +311,16 @@
     cursor: pointer;
   }
   select {
-    background: #1a1a1a;
-    color: #fff;
+    background: var(--surface-2);
+    color: var(--text);
     border: 1px solid #333;
   }
   .primary {
-    background: #e50914;
-    color: #fff;
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .primary:hover {
-    background: #f6121d;
+    filter: brightness(1.12);
   }
   button:focus-visible,
   select:focus-visible {
@@ -275,5 +344,40 @@
     height: auto;
     border-radius: 18px;
     display: block;
+  }
+  .seg {
+    display: flex;            /* was inline-flex */
+    width: fit-content;
+    margin: 0 0 20px auto;    /* auto left margin pushes it to the right */
+    display: inline-flex;
+    padding: 4px;
+    gap: 4px;
+    border-radius: 999px;
+    background: var(--surface);
+  }
+  .seg button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .seg button.active {
+    background: var(--text);
+    color: var(--bg);
+  }
+  .seg button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
   }
 </style>

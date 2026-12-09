@@ -4,7 +4,24 @@
 export const W = 1080;
 export const H = 1920;
 
-const RED = "#E50914";
+const THEMES = {
+  classic: {
+    accent: "#E50914",
+    top: ["#F0101C", "#A30610"],
+    bottom: ["#E50914", "#7D050C"],
+    corner: ["#4A0207", "#C20812"],
+  },
+  colourblind: {
+    accent: "#E69F00",
+    top: ["#2A8FD6", "#0B4F7F"],
+    bottom: ["#0072B2", "#043A5C"],
+    corner: ["#021F33", "#1E88CC"],
+  },
+};
+let T = THEMES.classic;
+let RED = T.accent; // still named RED so the rest of your code works unchanged
+const BRAND_RED = "#E50914"; // for the Netflix N
+
 const WHITE = "#FFFFFF";
 const GREY = "#B8B8B8";
 const DIM = "rgba(255,255,255,0.28)";
@@ -54,6 +71,8 @@ const fmtNum = (n) => n.toLocaleString("en-US");
 const plural = (n, one, many = one + "s") => (n === 1 ? one : many);
 const argmax = (a) => a.indexOf(Math.max(...a));
 
+const CREDIT = "github.com/japanj";
+
 // ---------- drawing helpers ----------
 
 const setFont = (ctx, size, weight) =>
@@ -102,6 +121,28 @@ function spaced(
   });
 }
 
+/** Like spaced(), but takes [{ text, color }] parts so one line can have several colours. */
+function spacedParts(
+  ctx,
+  parts,
+  x,
+  y,
+  { size = 30, weight = 500, spacing = 0.3 } = {},
+) {
+  setFont(ctx, size, weight);
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  const gap = size * spacing;
+  let cx = x;
+  for (const { text, color } of parts) {
+    ctx.fillStyle = color;
+    for (const c of [...text.toUpperCase()]) {
+      ctx.fillText(c, cx, y);
+      cx += ctx.measureText(c).width + gap;
+    }
+  }
+}
+
 function fitSize(ctx, s, weight, maxW, start, min = 64) {
   let size = start;
   for (; size > min; size -= 4) {
@@ -124,6 +165,31 @@ function rect(ctx, x, y, w, h, color) {
   ctx.fillRect(x, y, w, h);
 }
 
+function topIdx(values) {
+  const max = Math.max(...values);
+  return max > 0
+    ? values.map((v, i) => (v === max ? i : -1)).filter((i) => i >= 0)
+    : [];
+}
+
+function joinNames(names) {
+  return names.length <= 2
+    ? names.join(" & ")
+    : names.slice(0, -1).join(", ") + " & " + names.at(-1);
+}
+
+function viewerType(t) {
+  return t.unique_series > t.unique_movies
+    ? "Series Binger"
+    : t.unique_movies > t.unique_series
+      ? "Movie Buff"
+      : "Balanced Watcher";
+}
+
+function setTheme(name) {
+  T = THEMES[name] ?? THEMES.classic;
+  RED = T.accent;
+}
 // ---------- shared card chrome ----------
 
 // Three corner-shape layouts so cards don't all look identical.
@@ -138,8 +204,8 @@ function background(ctx, variant) {
   rect(ctx, 0, 0, W, H, "#000");
 
   let g = ctx.createLinearGradient(s.tx, 0, W, s.td * 0.75);
-  g.addColorStop(0, "#F0101C");
-  g.addColorStop(0.45, "#A30610");
+  g.addColorStop(0, T.top[0]);
+  g.addColorStop(0.45, T.top[1]);
   g.addColorStop(1, "#000");
   ctx.fillStyle = g;
   ctx.beginPath();
@@ -150,8 +216,8 @@ function background(ctx, variant) {
   ctx.fill();
 
   g = ctx.createLinearGradient(W, s.by, s.bx, H);
-  g.addColorStop(0, "#E50914");
-  g.addColorStop(0.55, "#7D050C");
+  g.addColorStop(0, T.bottom[0]);
+  g.addColorStop(0.55, T.bottom[1]);
   g.addColorStop(1, "#000");
   ctx.fillStyle = g;
   ctx.beginPath();
@@ -162,8 +228,8 @@ function background(ctx, variant) {
   ctx.fill();
 
   g = ctx.createLinearGradient(W * 0.8, H, W, H - 160);
-  g.addColorStop(0, "#4A0207");
-  g.addColorStop(1, "#C20812");
+  g.addColorStop(0, T.corner[0]);
+  g.addColorStop(1, T.corner[1]);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(W * 0.8, H);
@@ -178,7 +244,7 @@ function logo(ctx, x = MX, y = 120, w = 76, h = 135) {
   const bar = w * 0.28;
   rect(ctx, x, y, bar, h, "#B1060F");
   rect(ctx, x + w - bar, y, bar, h, "#B1060F");
-  ctx.fillStyle = RED;
+  ctx.fillStyle = BRAND_RED;
   ctx.beginPath();
   ctx.moveTo(x, y);
   ctx.lineTo(x + bar, y);
@@ -191,6 +257,7 @@ function logo(ctx, x = MX, y = 120, w = 76, h = 135) {
 function footer(ctx, year, label) {
   spaced(ctx, label ?? `My Netflix Wrapped ${year}`, MX, 1653, { size: 30 });
   rect(ctx, MX, 1705, 194, 4, RED);
+  spaced(ctx, CREDIT, MX, 1850, { size: 22, spacing: 0.2, color: "rgba(255,255,255,0.7)" });
 }
 
 /** Two-line headline (white over red) + letter-spaced subtitle. */
@@ -205,24 +272,35 @@ function frame(ctx, { variant, year, l1, l2, sub, footerLabel }) {
   const y2 = y1 + size * 0.88;
   text(ctx, l1, MX, y1, { size, weight: 800 });
   text(ctx, l2, MX, y2, { size, weight: 800, color: RED });
-  if (sub)
-    spaced(ctx, sub, MX, y2 + 84, { size: 30, spacing: 0.3, color: "#CFCFCF" });
+  if (sub) {
+    if (Array.isArray(sub))
+      spacedParts(ctx, sub, MX, y2 + 84, { size: 30, spacing: 0.3 });
+    else
+      spaced(ctx, sub, MX, y2 + 84, {
+        size: 30,
+        spacing: 0.3,
+        color: "#CFCFCF",
+      });
+  }
   footer(ctx, year, footerLabel);
 }
 
 // ---------- cards ----------
 
 function overview(ctx, d) {
+  const t = d.totals;
   frame(ctx, {
     variant: 0,
     year: d.year,
     l1: "My Netflix",
     l2: "Wrapped",
-    sub: "Another year of great stories",
+    sub: [
+      { text: "You’re a ", color: WHITE },
+      { text: viewerType(t), color: RED },
+    ],
     footerLabel: "See you next year!",
   });
-  const t = d.totals;
-  spaced(ctx, "Total watched", MX, 864, { size: 26 });
+  spaced(ctx, 'Total watched', MX, 864, { size: 26 });
   text(ctx, `${fmtNum(t.views)} ${plural(t.views, "play")}`, MX, 965, {
     size: 84,
     weight: 800,
@@ -314,7 +392,7 @@ function moviesVsSeries(ctx, d) {
     variant: 1,
     year: d.year,
     l1: "You’re a",
-    l2: seriesPerson ? "Series Binger" : "Movie Buff",
+    l2: viewerType(t),
     sub: "Episodes vs. films",
   });
   const block = (y, label, value, sub, color) => {
@@ -385,18 +463,21 @@ function months(ctx, d) {
 
 function weekdays(ctx, d) {
   const counts = d.weekday.map((w) => w.count);
-  const peak = argmax(counts);
+  const peaks = topIdx(counts); // array, e.g. [4, 6]
+  const names = peaks.map((i) => d.weekday[i].day);
+  const many = names.length > 2; // avoid overflowing the headline
+  const top = counts[peaks[0]];
   frame(ctx, {
     variant: 0,
     year: d.year,
-    l1: "Couch-watching day",
-    l2: d.weekday[peak].day,
-    sub: `${fmtNum(counts[peak])} ${plural(counts[peak], "play")} on ${d.weekday[peak].day}s`,
+    l1: peaks.length > 1 ? "Couch-watching days" : "Couch-watching day",
+    l2: joinNames(many ? names.map((n) => n.slice(0, 3)) : names),
+    sub: `${fmtNum(top)} ${plural(top, "play")} on ${names.map((n) => n + "s").join(" & ")}`,
   });
   const max = Math.max(...counts, 1);
   d.weekday.forEach((w, i) => {
     const y = 940 + i * 92;
-    const isPeak = i === peak;
+    const isPeak = peaks.includes(i); // was: i === peak
     spaced(ctx, w.day.slice(0, 3), MX, y, {
       size: 30,
       weight: 700,
@@ -436,7 +517,7 @@ function streak(ctx, d) {
 }
 
 function genres(ctx, d) {
-  const list = d.genres.by_views.slice(0, 5);
+  const list = d.genres.by_unique_titles.slice(0, 5);
   frame(ctx, {
     variant: 2,
     year: d.year,
@@ -450,7 +531,7 @@ function genres(ctx, d) {
     text(ctx, String(i + 1), MX, y, { size: 44, weight: 800, color: RED });
     setFont(ctx, 46, 700);
     text(ctx, truncate(ctx, g.genre, 560), 195, y, { size: 46, weight: 700 });
-    text(ctx, `${fmtNum(g.count)} ${plural(g.count, "play")}`, RX, y, {
+    text(ctx, `${fmtNum(g.count)} ${plural(g.count, "title")}`, RX, y, {
       size: 32,
       color: GREY,
       align: "right",
@@ -468,10 +549,13 @@ function genres(ctx, d) {
 }
 
 /** Returns [{ id, title, canvas }] for every card the data supports. */
-export function renderCards(data, makeCanvas) {
+export function renderCards(data, makeCanvas, theme = "classic") {
+  setTheme(theme);
   const defs = [{ id: "overview", title: "Overview", draw: overview }];
-  if (data.first_last) defs.push({ id: 'firstlast', title: 'First & last', draw: firstLast });
-  if (data.recent_movies?.length) defs.push({ id: 'movies', title: 'Recent movies', draw: recentMovies });
+  if (data.first_last)
+    defs.push({ id: "firstlast", title: "First & last", draw: firstLast });
+  if (data.recent_movies?.length)
+    defs.push({ id: "movies", title: "Recent movies", draw: recentMovies });
   if (data.totals.views > 0)
     defs.push({
       id: "format",
@@ -482,7 +566,7 @@ export function renderCards(data, makeCanvas) {
   defs.push({ id: "weekdays", title: "Peak day", draw: weekdays });
   if (data.longest_streak)
     defs.push({ id: "streak", title: "Longest streak", draw: streak });
-  if (data.genres?.by_views?.length)
+  if (data.genres?.by_unique_titles?.length)
     defs.push({ id: "genres", title: "Top genre", draw: genres });
 
   return defs.map(({ id, title, draw }) => {

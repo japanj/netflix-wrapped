@@ -49,13 +49,13 @@ def split_movies_series(df: pd.DataFrame, year: int):
     Everything else is a movie, so "Dune: Part Two" stays a movie."""
     title = df["Title"]
     prefix = title.str.split(":").str[0].str.strip()
-    shared = title.groupby(prefix).transform("nunique") >= 2
+    shared = title.groupby(prefix).transform("nunique") >= 3
     is_series_all = title.str.contains(":", regex=False) & (
         (title.str.count(":") >= 2) | title.str.contains(EPISODE_HINT) | shared
     )
     selected = df[df["Year"] == year].copy()
     is_series = is_series_all[selected.index]
-    movies = selected[not is_series].copy()
+    movies = selected[~is_series].copy()
     series = selected[is_series].copy()
     series["Show"] = series["Title"].str.split(":").str[0].str.strip()
     return selected, movies, series
