@@ -182,7 +182,7 @@ function viewerType(t) {
   return t.unique_series > t.unique_movies
     ? "Series Binger"
     : t.unique_movies > t.unique_series
-      ? "Movie Buff"
+      ? "Movie Lover"
       : "Balanced Watcher";
 }
 
@@ -257,7 +257,8 @@ function logo(ctx, x = MX, y = 120, w = 76, h = 135) {
 function footer(ctx, year, label) {
   spaced(ctx, label ?? `My Netflix Wrapped ${year}`, MX, 1653, { size: 30 });
   rect(ctx, MX, 1705, 194, 4, RED);
-  spaced(ctx, CREDIT, MX, 1850, { size: 22, spacing: 0.2, color: "rgba(255,255,255,0.7)" });
+  spaced(ctx, "This product uses the TMDB API but is not endorsed or certified by TMDB.", MX, 1790, { size: 16, spacing: 0.1, color: "rgba(255,255,255,0.7)" });
+  spaced(ctx, CREDIT, MX, 1840, { size: 22, spacing: 0.2, color: "rgba(255,255,255,0.7)" });
 }
 
 /** Two-line headline (white over red) + letter-spaced subtitle. */

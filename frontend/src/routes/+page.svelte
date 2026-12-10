@@ -220,7 +220,7 @@
     >
       <FooterCopyright class="text-white" href="/" by="japanj" year={2026} />
       <p>
-        This website uses the genre data from TMDB (<a
+        This product uses the TMDB API but is not endorsed or certified by TMDB (<a
           href="https://www.themoviedb.org"
           class="hover:underline"
         >
