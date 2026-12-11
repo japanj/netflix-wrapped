@@ -67,7 +67,7 @@ async def get_title_info(titles: list[str]) -> dict[str, dict | None]:
     for t in titles:
         canon.setdefault(cache.norm(t), t)
     unique = list(canon.values())
-    cached = cache.get_many(unique)
+    cached = await cache.get_many(unique)
 
     result: dict[str, dict | None] = {}
     todo: list[str] = []
@@ -95,7 +95,7 @@ async def get_title_info(titles: list[str]) -> dict[str, dict | None]:
                     return t, await _lookup(client, query)
 
             fetched = dict(await asyncio.gather(*(one(t) for t in todo)))
-        cache.put_many(fetched)
+        await cache.put_many(fetched)
         result.update(fetched)
 
     return {t: result[canon[cache.norm(t)]] for t in titles}

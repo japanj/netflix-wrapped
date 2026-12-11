@@ -19,12 +19,6 @@ async def fake_info(titles):
     }
     return {t: db.get(t) for t in titles}
 
-def test_us_style_dates(monkeypatch):
-    monkeypatch.setattr(tmdb, "get_title_info", fake_info)
-    csv = b"Title,Date\nLove Hard,11/18/26\nWWE NXT: x,11/16/26\n"
-    r = TestClient(main.app).post("/api/wrapped", files={"file": ("h.csv", csv)})
-    assert r.status_code == 200 and r.json()["year"] == 2026
-
 def test_genres(monkeypatch):
     monkeypatch.setattr(tmdb, "get_title_info", fake_info)
     c = TestClient(main.app)

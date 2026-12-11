@@ -373,7 +373,6 @@
     display: flex;            /* was inline-flex */
     width: fit-content;
     margin: 0 0 20px auto;    /* auto left margin pushes it to the right */
-    display: inline-flex;
     padding: 4px;
     gap: 4px;
     border-radius: 999px;
