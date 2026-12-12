@@ -14,6 +14,7 @@
     FooterLinkGroup,
   } from "flowbite-svelte";
   import "../app.css";
+  import { onMount } from "svelte";
 
   let theme = $state("classic");
   let file = $state(null);
