@@ -21,3 +21,8 @@ export async function fetchGenres(titles) {
   }
   return res.json();
 }
+
+/** Fire-and-forget ping to wake up a sleeping Render free instance. */
+export function warmServer() {
+  fetch(`${API}/api/health`).catch(() => {});
+}

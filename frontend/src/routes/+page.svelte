@@ -2,7 +2,7 @@
   import "@fontsource/figtree/500.css";
   import "@fontsource/figtree/700.css";
   import "@fontsource/figtree/800.css";
-  import { fetchGenres } from "../lib/api.js";
+  import { fetchGenres, warmServer } from "../lib/api.js";
   import { renderCards } from "../lib/cards.js";
   import { parseHistory, availableYears, titlesForYear, buildWrapped } from "../lib/wrapped.js";
   import {
@@ -39,6 +39,10 @@
   let rows = [];
   const genreCache = new Map(); // title -> genres, so changing year only asks for new titles
 
+  onMount(() => {
+    warmServer();
+  });
+  
   async function build(y) {
     const run = ++latest;
     error = "";
