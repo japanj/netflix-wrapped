@@ -1,0 +1,8 @@
+{
+  "name": "netflix-wrapped",              // project name in Cloudflare
+  "compatibility_date": "2026-12-01",     // pins Cloudflare runtime behavior to that date
+  "assets": {
+    "directory": "./build",               // folder of static files to upload (adapter-static output)
+    "not_found_handling": "single-page-application"  // unknown paths serve index.html instead of a 404
+  }
+}
