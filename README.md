@@ -8,7 +8,7 @@ This web app allow users to drop their Netflix view history (in CSV file format)
 The demo can be accessed via https://netflix-wrapped.likitpanjamanon-p.workers.dev/.
 
 **Remarks:**
-The demo website are deployed on free tiers so please expect the delays in the response.
+The demo website are deployed on free tiers so please expect the delays or slow down in the response.
 Currently, the demo website has the following limitations:
 - Rate limit: 10 requests/minute and 100 requests/hour
 - CSV file size: up to 10 MB
