@@ -121,8 +121,7 @@ function splitYear(rows, year, titleInfo = null) {
       const heuristicSeries = isSeries(r.title);
       const lookupKey = heuristicSeries ? prefix(r.title) : r.title;
       const mt = titleInfo?.get(lookupKey)?.media_type;
-      const kind =
-        mt === "tv" ? "series" : mt === "movie" ? "movie" : heuristicSeries ? "series" : "movie";
+      const kind = r.title.startsWith("WWE") || r.title.includes("Royal Rumble") || r.title.includes("Backlash") || mt === "tv" ? "series" : mt === "movie" ? "movie" : heuristicSeries ? "series" : "movie";
       const key = kind === "series" && r.title.includes(":") ? prefix(r.title) : lookupKey;
       return { ...r, kind, key, lookupKey };
     });

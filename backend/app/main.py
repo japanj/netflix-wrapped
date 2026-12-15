@@ -74,7 +74,7 @@ class GenreRequest(BaseModel):
     titles: list[Title] = Field(max_length=1000)
 
 @app.post("/api/genres")
-@limiter.limit("20/minute;200/hour")
+@limiter.limit("10/minute;100/hour")
 async def genres(request: Request, req: GenreRequest):
     titles = list(dict.fromkeys(req.titles))
     try:
