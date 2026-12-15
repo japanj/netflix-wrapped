@@ -27,3 +27,29 @@ def test_genres(monkeypatch):
     assert r.json()["Love Hard"]["genres"] == ["Comedy", "Romance"]
     assert r.json()["Nope"] is None
     assert c.post("/api/genres", json={"titles": [""]}).status_code == 422
+
+
+def test_security_controls(monkeypatch):
+    async def boom(titles):
+        raise RuntimeError("secret internal detail")
+
+    monkeypatch.setattr(tmdb, "get_title_info", boom)
+    c = TestClient(main.app)
+    r = c.post("/api/genres", json={"titles": ["Test"]})
+    assert r.status_code == 500
+    assert "secret" not in r.text
+
+    big = c.post(
+        "/api/genres",
+        content=b"x" * (main.MAX_BODY + 1),
+        headers={"Content-Type": "application/json"},
+    )
+    assert big.status_code == 413
+
+    class FakeReq:
+        def __init__(self, xff, host="10.0.0.1"):
+            self.headers = {"x-forwarded-for": xff} if xff else {}
+            self.client = type("C", (), {"host": host})()
+
+    assert main._client_ip(FakeReq("9.9.9.9, 1.2.3.4")) == "1.2.3.4"
+    assert main._client_ip(FakeReq("")) == "10.0.0.1"

@@ -1,5 +1,13 @@
 # Netflix Wrapped
 
+This web app allow users to drop their Netflix view history (in CSV file format) and create *Netflix Wrapped* for selected year.
+
+# Demo
+...
+## Limitations
+Test
+
+# How to run local
 - `backend/`  FastAPI + pandas + TMDB (uv). `cd backend && uv sync && uv run uvicorn app.main:app --reload`
 - `frontend/` SvelteKit (static). `cd frontend && npm i && cp .env.example .env && npm run dev`
 

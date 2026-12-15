@@ -27,3 +27,35 @@ def test_cache_and_overrides(tmp_path, monkeypatch):
     calls.clear()
     asyncio.run(tmdb.get_title_info(["RAW", "Nope"]))
     assert calls == []  # hits and fresh misses served from SQLite
+
+
+def test_partial_failure_does_not_cache_failed_titles(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CACHE_PATH", tmp_path / "c2.db")
+    monkeypatch.setattr(config, "TURSO_URL", "")
+    monkeypatch.setattr(config, "OVERRIDES_PATH", tmp_path / "o2.json")
+    calls = []
+    fail_flaky = True
+
+    async def fake_lookup(client, q):
+        calls.append(q)
+        if q == "Flaky" and fail_flaky:
+            raise RuntimeError("transient error")
+        return {"tmdb_id": 2, "matched_title": q, "media_type": "movie", "genres": ["Action"]}
+
+    async def fake_genres(client, mt):
+        return {}
+
+    monkeypatch.setattr(tmdb, "_lookup", fake_lookup)
+    monkeypatch.setattr(tmdb, "_get_genres", fake_genres)
+    monkeypatch.setattr(tmdb, "_headers", lambda: {})
+
+    r1 = asyncio.run(tmdb.get_title_info(["Good", "Flaky"]))
+    assert r1["Good"]["genres"] == ["Action"]
+    assert r1["Flaky"] is None
+    assert sorted(calls) == ["Flaky", "Good"]
+
+    calls.clear()
+    fail_flaky = False
+    r2 = asyncio.run(tmdb.get_title_info(["Good", "Flaky"]))
+    assert r2["Flaky"]["genres"] == ["Action"]
+    assert calls == ["Flaky"]  # Good served from cache; Flaky retried and now cached

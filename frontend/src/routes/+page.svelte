@@ -5,16 +5,11 @@
   import { fetchGenres, warmServer } from "../lib/api.js";
   import { renderCards } from "../lib/cards.js";
   import { parseHistory, availableYears, titlesForYear, buildWrapped } from "../lib/wrapped.js";
-  import {
-    Footer,
-    FooterBrand,
-    FooterCopyright,
-    FooterIcon,
-    FooterLink,
-    FooterLinkGroup,
-  } from "flowbite-svelte";
   import "../app.css";
   import { onMount } from "svelte";
+
+  const MAX_FILE_BYTES = 10 * 1024 * 1024;
+  const GENRE_BATCH_SIZE = 200;
 
   let theme = $state("classic");
   let file = $state(null);
@@ -53,10 +48,11 @@
     try {
       const keys = titlesForYear(rows, y);
       const missing = keys.filter((k) => !genreCache.has(k));
-      if (missing.length) {
-        const info = await fetchGenres(missing);
+      for (let i = 0; i < missing.length; i += GENRE_BATCH_SIZE) {
+        const batch = missing.slice(i, i + GENRE_BATCH_SIZE);
+        const info = await fetchGenres(batch);
         if (run !== latest) return;
-        for (const k of missing)
+        for (const k of batch)
           genreCache.set(k, Object.hasOwn(info, k) ? info[k] : null);
       }
       const data = buildWrapped(
@@ -83,6 +79,10 @@
 
   async function pick(f) {
     if (!f) return;
+    if (f.size > MAX_FILE_BYTES) {
+      error = "File is too large (max 10 MB)";
+      return;
+    }
     try {
       rows = parseHistory(await f.text());
     } catch (e) {
@@ -219,21 +219,15 @@
       {/each}
     </div>
   {/if}
-  <Footer class="w-full bg-transparent flex justify-center">
-    <div
-      class="w-full flex flex-col justify-center items-center text-sm font-normal text-white-500"
-    >
-      <FooterCopyright class="text-white" href="/" by="japanj" year={2026} />
-      <p>
-        This product uses the TMDB API but is not endorsed or certified by TMDB (<a
-          href="https://www.themoviedb.org"
-          class="hover:underline"
-        >
-          https://www.themoviedb.org
-        </a>).
-      </p>
-    </div>
-  </Footer>
+  <footer class="footer">
+    <p>© 2026 <a href="/">japanj</a>™. All Rights Reserved.</p>
+    <p>
+      This product uses the TMDB API but is not endorsed or certified by TMDB
+      (<a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
+        https://www.themoviedb.org
+      </a>).
+    </p>
+  </footer>
 </main>
 
 <style>
@@ -407,5 +401,21 @@
     width: 12px;
     height: 12px;
     border-radius: 50%;
+  }
+  .footer {
+    margin-top: 64px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .footer p {
+    margin: 6px 0;
+  }
+  .footer a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .footer a:hover {
+    text-decoration: underline;
   }
 </style>

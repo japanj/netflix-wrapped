@@ -1,25 +1,36 @@
-import httpx
-from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import JSONResponse
-from fastapi.middleware.cors import CORSMiddleware
-
-from . import config, tmdb
+from contextlib import asynccontextmanager
+import logging
 from typing import Annotated
-from pydantic import BaseModel, Field
 
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from contextlib import asynccontextmanager
 from . import cache, config, tmdb
+
+logger = logging.getLogger(__name__)
+
+def _client_ip(request: Request) -> str:
+    """Resolve client IP from trusted proxy hops in X-Forwarded-For without trusting spoofed left-hand entries."""
+    if config.TRUSTED_PROXY_HOPS > 0:
+        xff = request.headers.get("x-forwarded-for", "")
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if len(parts) >= config.TRUSTED_PROXY_HOPS:
+            return parts[-config.TRUSTED_PROXY_HOPS]
+    return get_remote_address(request)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
+    await tmdb.close_client()
     await cache.close_client()
 
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=_client_ip)
 app = FastAPI(
     title="Netflix Wrapped API",
     docs_url=None,
@@ -31,7 +42,10 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(
-    CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"]
+    CORSMiddleware,
+    allow_origins=config.CORS_ORIGINS,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 MAX_BODY = 300_000  # 1000 titles x 200 chars fits
@@ -44,6 +58,9 @@ async def limit_body(request: Request, call_next):
         except ValueError:
             return JSONResponse({"detail": "Content-Length required"}, status_code=411)
         if size > MAX_BODY:
+            return JSONResponse({"detail": "Request too large"}, status_code=413)
+        body = await request.body()
+        if len(body) > MAX_BODY:
             return JSONResponse({"detail": "Request too large"}, status_code=413)
     return await call_next(request)
 
@@ -62,7 +79,9 @@ async def genres(request: Request, req: GenreRequest):
     titles = list(dict.fromkeys(req.titles))
     try:
         return await tmdb.get_title_info(titles)
-    except RuntimeError as e:
-        raise HTTPException(500, str(e))
-    except httpx.HTTPError as e:
-        raise HTTPException(502, f"TMDB request failed: {e}")
+    except RuntimeError:
+        logger.exception("Backend configuration or cache error during genre lookup")
+        raise HTTPException(500, "Server configuration error")
+    except httpx.HTTPError:
+        logger.exception("Upstream TMDB/Turso HTTP error during genre lookup")
+        raise HTTPException(502, "Upstream genre lookup failed")
