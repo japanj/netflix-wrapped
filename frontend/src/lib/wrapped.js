@@ -103,7 +103,7 @@ export const availableYears = (rows) =>
 
 // ---------- movies vs series ----------
 
-function splitYear(rows, year) {
+function splitYear(rows, year, titleInfo = null) {
   const prefix = (t) => t.split(":")[0].trim();
   const byPrefix = new Map(); // prefix -> distinct titles, over the WHOLE history
   for (const r of rows) {
@@ -118,8 +118,12 @@ function splitYear(rows, year) {
   const selected = rows
     .filter((r) => r.year === year)
     .map((r) => {
-      const s = isSeries(r.title);
-      return { ...r, kind: s ? "series" : "movie", key: s ? prefix(r.title) : r.title };
+      const heuristicSeries = isSeries(r.title);
+      const key = heuristicSeries ? prefix(r.title) : r.title;
+      const mt = titleInfo?.get(key)?.media_type;
+      const kind =
+        mt === "tv" ? "series" : mt === "movie" ? "movie" : heuristicSeries ? "series" : "movie";
+      return { ...r, kind, key };
     });
   return {
     selected,
@@ -201,7 +205,11 @@ function recentMovies(movies, n = 5) {
 function firstLast(selected) {
   // CSV is newest-first: reverse, then stable sort, so same-day ties stay chronological.
   const all = [...selected].reverse().sort((a, b) => a.day - b.day);
-  const pick = (r) => ({ title: r.key, kind: r.kind, date: iso(r.day) });
+  const pick = (r) => ({
+    title: r.kind === "series" ? r.key : r.title,
+    kind: r.kind,
+    date: iso(r.day),
+  });
   return { first: pick(all[0]), last: pick(all[all.length - 1]) };
 }
 
@@ -223,9 +231,9 @@ function genreStats(selected, titleInfo) {
   };
 }
 
-/** titleInfo: Map<title, { genres: string[] } | null> */
+/** titleInfo: Map<title, { media_type?: "movie" | "tv" | null, genres: string[] } | null> */
 export function buildWrapped(rows, year, titleInfo) {
-  const { selected, movies, series } = splitYear(rows, year);
+  const { selected, movies, series } = splitYear(rows, year, titleInfo);
   if (!selected.length) throw new Error(`No viewing activity in ${year}`);
   return {
     year,
