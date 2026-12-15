@@ -70,18 +70,38 @@ async def _get_genres(client: httpx.AsyncClient, media_type: str) -> dict[int, s
     return _genre_maps[media_type]
 
 
-async def _search(client: httpx.AsyncClient, title: str) -> dict | None:
+async def _search_multi(client: httpx.AsyncClient, query: str) -> list[dict]:
     data = await _get_json(
         client,
         f"{config.TMDB_BASE_URL}/search/multi",
-        {"query": title, "include_adult": False, "language": "en-US"},
+        {"query": query, "include_adult": False, "language": "en-US"},
     )
-    results = [i for i in data["results"] if i["media_type"] in ("movie", "tv")]
+    return [i for i in data["results"] if i["media_type"] in ("movie", "tv")]
+
+
+def _pick_result(results: list[dict], query: str, prefer_tv: bool = False) -> dict | None:
     if not results:
         return None
-    norm = title.strip().casefold()
-    exact = [i for i in results if i.get("title", i.get("name", "")).strip().casefold() == norm]
-    return exact[0] if exact else results[0]
+    norm = query.strip().casefold()
+    tv = [i for i in results if i["media_type"] == "tv"] if prefer_tv else []
+    for pool in (tv, results):
+        exact = [i for i in pool if i.get("title", i.get("name", "")).strip().casefold() == norm]
+        if exact:
+            return exact[0]
+    return tv[0] if tv else results[0]
+
+
+async def _search(client: httpx.AsyncClient, title: str) -> dict | None:
+    results = await _search_multi(client, title)
+    if results:
+        return _pick_result(results, title)
+    if ":" in title:
+        prefix = title.split(":", 1)[0].strip()
+        if prefix and prefix.casefold() != title.strip().casefold():
+            # Netflix formats single-episode watches as "Show: Episode Title", which /search/multi misses.
+            fallback_results = await _search_multi(client, prefix)
+            return _pick_result(fallback_results, prefix, prefer_tv=True)
+    return None
 
 
 async def _lookup(client, title: str) -> dict | None:

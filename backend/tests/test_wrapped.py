@@ -53,3 +53,44 @@ def test_security_controls(monkeypatch):
 
     assert main._client_ip(FakeReq("9.9.9.9, 1.2.3.4")) == "1.2.3.4"
     assert main._client_ip(FakeReq("")) == "10.0.0.1"
+
+
+def test_search_prefix_fallback(monkeypatch):
+    import asyncio
+
+    queries = []
+
+    async def fake_get_json(client, url, params):
+        q = params["query"]
+        queries.append(q)
+        if q == "Spider-Man: Across the Spider-Verse":
+            return {"results": [{"id": 1, "media_type": "movie", "title": "Spider-Man: Across the Spider-Verse"}]}
+        if q == "The Alienist":
+            return {
+                "results": [
+                    {"id": 10, "media_type": "movie", "title": "The Alienist Documentary"},
+                    {"id": 11, "media_type": "tv", "name": "The Alienist"},
+                ]
+            }
+        if q == "Some Movie":
+            return {"results": [{"id": 20, "media_type": "movie", "title": "Some Movie"}]}
+        return {"results": []}
+
+    monkeypatch.setattr(tmdb, "_get_json", fake_get_json)
+
+    m = asyncio.run(tmdb._search(None, "Spider-Man: Across the Spider-Verse"))
+    assert m["id"] == 1 and queries == ["Spider-Man: Across the Spider-Verse"]
+
+    queries.clear()
+    tv = asyncio.run(tmdb._search(None, "The Alienist: The Boy on the Bridge"))
+    assert tv["id"] == 11 and tv["media_type"] == "tv"
+    assert queries == ["The Alienist: The Boy on the Bridge", "The Alienist"]
+
+    queries.clear()
+    mv = asyncio.run(tmdb._search(None, "Some Movie: Alt Subtitle"))
+    assert mv["id"] == 20 and mv["media_type"] == "movie"
+    assert queries == ["Some Movie: Alt Subtitle", "Some Movie"]
+
+    queries.clear()
+    assert asyncio.run(tmdb._search(None, "NoColonMiss")) is None
+    assert queries == ["NoColonMiss"]

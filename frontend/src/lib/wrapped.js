@@ -119,11 +119,12 @@ function splitYear(rows, year, titleInfo = null) {
     .filter((r) => r.year === year)
     .map((r) => {
       const heuristicSeries = isSeries(r.title);
-      const key = heuristicSeries ? prefix(r.title) : r.title;
-      const mt = titleInfo?.get(key)?.media_type;
+      const lookupKey = heuristicSeries ? prefix(r.title) : r.title;
+      const mt = titleInfo?.get(lookupKey)?.media_type;
       const kind =
         mt === "tv" ? "series" : mt === "movie" ? "movie" : heuristicSeries ? "series" : "movie";
-      return { ...r, kind, key };
+      const key = kind === "series" && r.title.includes(":") ? prefix(r.title) : lookupKey;
+      return { ...r, kind, key, lookupKey };
     });
   return {
     selected,
@@ -215,9 +216,13 @@ function firstLast(selected) {
 
 function genreStats(selected, titleInfo) {
   const inc = (m, g) => m.set(g, (m.get(g) ?? 0) + 1);
-  const byViews = new Map(), byTitle = new Map();
-  for (const r of selected) for (const g of titleInfo.get(r.key)?.genres ?? []) inc(byViews, g);
-  for (const [, v] of titleInfo) for (const g of v?.genres ?? []) inc(byTitle, g);
+  const byViews = new Map(), byTitle = new Map(), uniqueInfo = new Map();
+  for (const r of selected) {
+    const info = titleInfo.get(r.lookupKey ?? r.key);
+    for (const g of info?.genres ?? []) inc(byViews, g);
+    if (!uniqueInfo.has(r.key)) uniqueInfo.set(r.key, info);
+  }
+  for (const [, v] of uniqueInfo) for (const g of v?.genres ?? []) inc(byTitle, g);
   const toList = (m) =>
     [...m]
       .map(([genre, count]) => ({ genre, count }))
