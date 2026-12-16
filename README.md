@@ -29,7 +29,7 @@ In addition, the viewing activity or CSV file aren't stored and are computed in 
 - VITE_API_URL: Backend URL
 2. Run Frontend
 
-`cd frontend && npm i && cp .env.example .env && npm run dev`
+`cd frontend && npm install && npm run dev`
 
 To preview Netflix wrapped card:
 `npm run cards:preview` renders the cards to `frontend/previews/*.png` from `scripts/sample.json`.

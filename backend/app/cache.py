@@ -1,4 +1,4 @@
-"""Cache for TMDB lookups: Turso (hosted SQLite) when TURSO_URL is set, local SQLite otherwise."""
+"""Cache for TMDB lookups: Turso (hosted SQLite) when TURSO_URL is set. Otherwise, switch to local SQLite."""
 import asyncio
 from collections import OrderedDict
 import json
@@ -9,7 +9,7 @@ import httpx
 
 from . import config
 
-MISS_TTL = 30 * 24 * 3600  # retry titles TMDB couldn't find after 30 days
+MISS_TTL = 24 * 3600  # retry misses daily; TMDB search results and matching can change
 CHUNK = 100
 WRITE_BATCH = 50
 
@@ -21,12 +21,10 @@ _client: httpx.AsyncClient | None = None
 _schema_lock = asyncio.Lock()
 _schema_ready = False
 # Bounded hot cache keyed by (backend_namespace, normalized_title) -> (found, info, fetched_at)
-_mem_cache: OrderedDict[tuple[str, str], tuple[bool, dict | None, float]] = OrderedDict()
-
+_mem_cache: OrderedDict[tuple[str, str], tuple[bool, dict | None, float]] = OrderedDict() # LRU Cache
 
 def _namespace() -> str:
     return config.TURSO_URL or str(config.CACHE_PATH)
-
 
 def _mem_get(ns: str, key: str, now: float) -> tuple[bool, dict | None] | None:
     if config.CACHE_MEMORY_SIZE <= 0:
@@ -41,7 +39,6 @@ def _mem_get(ns: str, key: str, now: float) -> tuple[bool, dict | None] | None:
     _mem_cache.move_to_end((ns, key))
     return (True, info) if found else (True, None)
 
-
 def _mem_put(ns: str, key: str, found: bool, info: dict | None, fetched_at: float) -> None:
     if config.CACHE_MEMORY_SIZE <= 0:
         return
@@ -50,7 +47,6 @@ def _mem_put(ns: str, key: str, found: bool, info: dict | None, fetched_at: floa
     _mem_cache.move_to_end(ck)
     while len(_mem_cache) > config.CACHE_MEMORY_SIZE:
         _mem_cache.popitem(last=False)
-
 
 def _get_client() -> httpx.AsyncClient:
     global _client
@@ -62,17 +58,15 @@ def _get_client() -> httpx.AsyncClient:
         )
     return _client
 
-
 async def close_client() -> None:
     global _client
     if _client is not None and not _client.is_closed:
         await _client.aclose()
         _client = None
 
-
 def norm(title: str) -> str:
+    """Clean up title of movies/shows"""
     return " ".join(title.strip().casefold().split())
-
 
 async def _run(stmts: list[tuple[str, list]]) -> list[list[list]]:
     if config.TURSO_URL:

@@ -2,7 +2,7 @@
 import asyncio
 import json
 import logging
-
+import re
 import httpx
 
 from . import cache, config
@@ -14,12 +14,10 @@ _client: httpx.AsyncClient | None = None
 _inflight: dict[str, asyncio.Task[dict | None]] = {}
 _MAX_RETRIES = 2
 
-
 def _headers() -> dict:
     if not config.TMDB_API_KEY:
         raise RuntimeError("TMDB_API_KEY is not set")
     return {"Authorization": f"Bearer {config.TMDB_API_KEY}", "accept": "application/json"}
-
 
 def _get_client() -> httpx.AsyncClient:
     global _client
@@ -28,13 +26,11 @@ def _get_client() -> httpx.AsyncClient:
         _client = httpx.AsyncClient(headers=headers, timeout=15)
     return _client
 
-
 async def close_client() -> None:
     global _client
     if _client is not None and not _client.is_closed:
         await _client.aclose()
         _client = None
-
 
 async def _get_json(client: httpx.AsyncClient, url: str, params: dict) -> dict:
     for attempt in range(_MAX_RETRIES + 1):
@@ -58,7 +54,6 @@ async def _get_json(client: httpx.AsyncClient, url: str, params: dict) -> dict:
         return r.json()
     raise RuntimeError("Unreachable retry loop")
 
-
 async def _get_genres(client: httpx.AsyncClient, media_type: str) -> dict[int, str]:
     if media_type not in _genre_maps:
         data = await _get_json(
@@ -69,7 +64,6 @@ async def _get_genres(client: httpx.AsyncClient, media_type: str) -> dict[int, s
         _genre_maps[media_type] = {g["id"]: g["name"] for g in data["genres"]}
     return _genre_maps[media_type]
 
-
 async def _search_multi(client: httpx.AsyncClient, query: str) -> list[dict]:
     data = await _get_json(
         client,
@@ -77,7 +71,6 @@ async def _search_multi(client: httpx.AsyncClient, query: str) -> list[dict]:
         {"query": query, "include_adult": False, "language": "en-US"},
     )
     return [i for i in data["results"] if i["media_type"] in ("movie", "tv")]
-
 
 def _pick_result(results: list[dict], query: str, prefer_tv: bool = False) -> dict | None:
     if not results:
@@ -90,7 +83,6 @@ def _pick_result(results: list[dict], query: str, prefer_tv: bool = False) -> di
             return exact[0]
     return tv[0] if tv else results[0]
 
-
 async def _search(client: httpx.AsyncClient, title: str) -> dict | None:
     results = await _search_multi(client, title)
     if results:
@@ -102,7 +94,6 @@ async def _search(client: httpx.AsyncClient, title: str) -> dict | None:
             fallback_results = await _search_multi(client, prefix)
             return _pick_result(fallback_results, prefix, prefer_tv=True)
     return None
-
 
 async def _lookup(client, title: str) -> dict | None:
     result = await _search(client, title)
@@ -117,13 +108,11 @@ async def _lookup(client, title: str) -> dict | None:
         "genres": [lookup[g] for g in result.get("genre_ids", []) if g in lookup],
     }
 
-
 def _load_overrides() -> dict:
     if config.OVERRIDES_PATH.exists():
         raw = json.loads(config.OVERRIDES_PATH.read_text())
         return {cache.norm(k): v for k, v in raw.items() if not k.startswith("_")}
     return {}
-
 
 async def _lookup_singleflight(
     sem: asyncio.Semaphore, client: httpx.AsyncClient, key: str, query: str
@@ -142,7 +131,6 @@ async def _lookup_singleflight(
             if _inflight.get(key) is task:
                 _inflight.pop(key, None)
     return await asyncio.shield(task)
-
 
 async def get_title_info(titles: list[str]) -> dict[str, dict | None]:
     """Priority: manual override > SQLite cache > TMDB API (then cached)."""

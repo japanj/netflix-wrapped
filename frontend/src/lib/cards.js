@@ -257,8 +257,18 @@ function logo(ctx, x = MX, y = 120, w = 76, h = 135) {
 function footer(ctx, year, label) {
   spaced(ctx, label ?? `My Netflix Wrapped ${year}`, MX, 1653, { size: 30 });
   rect(ctx, MX, 1705, 194, 4, RED);
-  spaced(ctx, "This product uses the TMDB API but is not endorsed or certified by TMDB.", MX, 1790, { size: 16, spacing: 0.1, color: "rgba(255,255,255,0.7)" });
-  spaced(ctx, CREDIT, MX, 1840, { size: 22, spacing: 0.2, color: "rgba(255,255,255,0.7)" });
+  spaced(
+    ctx,
+    "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    MX,
+    1790,
+    { size: 16, spacing: 0.1, color: "rgba(255,255,255,0.7)" },
+  );
+  spaced(ctx, CREDIT, MX, 1840, {
+    size: 22,
+    spacing: 0.2,
+    color: "rgba(255,255,255,0.7)",
+  });
 }
 
 /** Two-line headline (white over red) + letter-spaced subtitle. */
@@ -301,7 +311,7 @@ function overview(ctx, d) {
     ],
     footerLabel: "See you next year!",
   });
-  spaced(ctx, 'Total watched', MX, 864, { size: 26 });
+  spaced(ctx, "Total watched", MX, 864, { size: 26 });
   text(ctx, `${fmtNum(t.views)} ${plural(t.views, "play")}`, MX, 965, {
     size: 84,
     weight: 800,
@@ -315,11 +325,20 @@ function overview(ctx, d) {
     965,
     { size: 84, weight: 800 },
   );
-  if ((viewerType(t) === 'Series Binger') | (viewerType(t) === 'Balanced Watcher')) {
-    spaced(ctx, `Your top ${Math.min(5, d.top_series.length)} shows`, MX, 1111, {
-      size: 30,
-      color: "#CFCFCF",
-    });
+  if (
+    (viewerType(t) === "Series Binger") ||
+    (viewerType(t) === "Balanced Watcher")
+  ) {
+    spaced(
+      ctx,
+      `Your top ${Math.min(5, d.top_series.length)} shows`,
+      MX,
+      1111,
+      {
+        size: 30,
+        color: "#CFCFCF",
+      },
+    );
     spaced(ctx, "Last watched", RX, 1111, {
       size: 20,
       spacing: 0.2,
@@ -337,18 +356,23 @@ function overview(ctx, d) {
         align: "right",
       });
     });
-  }
-  else {
-    spaced(ctx, `Latest watched ${Math.min(5, d.recent_movies.slice(0,5).length)} movies`, MX, 1111, {
-      size: 30,
-      color: "#CFCFCF",
-    });
+  } else {
+    spaced(
+      ctx,
+      `Latest watched ${Math.min(5, d.recent_movies.slice(0, 5).length)} movies`,
+      MX,
+      1111,
+      {
+        size: 30,
+        color: "#CFCFCF",
+      },
+    );
     spaced(ctx, "Watched on", RX, 1111, {
       size: 20,
       spacing: 0.2,
       align: "right",
     });
-    d.recent_movies.slice(0,5).forEach((t, i) => {
+    d.recent_movies.slice(0, 5).forEach((t, i) => {
       const y = 1203 + i * 70;
       text(ctx, String(i + 1), MX, y, { size: 40, weight: 800, color: RED });
       setFont(ctx, 38, 500);

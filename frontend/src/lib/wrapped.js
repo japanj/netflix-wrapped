@@ -1,6 +1,14 @@
 // Move the file processing to client side so the csv file won't be uploaded
 const DAY_MS = 86400000;
-const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const DAY_NAMES = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
 const EPISODE_HINT = /:\s*"|:\s*(?:season|series|episode)\b/i;
 
 const iso = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
@@ -10,41 +18,48 @@ const uniq = (a) => new Set(a).size;
 
 function parseCsv(text) {
   const rows = [];
-  let row = [], field = "", inQuotes = false;
+  let row = [],
+    field = "",
+    inQuotes = false;
   text = text.replace(/^\uFEFF/, "");
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (inQuotes) {
       if (c === '"') {
-        if (text[i + 1] === '"') { field += '"'; i++; }
-        else inQuotes = false;
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else inQuotes = false;
       } else field += c;
     } else if (c === '"') inQuotes = true;
-    else if (c === ",") { row.push(field); field = ""; }
-    else if (c === "\n" || c === "\r") {
+    else if (c === ",") {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field); field = "";
-      rows.push(row); row = [];
+      row.push(field);
+      field = "";
+      rows.push(row);
+      row = [];
     } else field += c;
   }
-  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  if (field !== "" || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
   return rows;
 }
 
 // ---------- dates (same formats and "most rows parsed wins" rule as the backend) ----------
 
-const FORMATS = [
-  { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, order: "dmy" },
-  { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: "mdy" },
-  { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, order: "mdy" },
-  { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2})$/, order: "dmy" },
-  { re: /^(\d{4})-(\d{1,2})-(\d{1,2})$/, order: "ymd" },
-];
+const FORMAT = { re: /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/, order: "mdy" };
 
 function toDay(y, m, d) {
   const t = Date.UTC(y, m - 1, d);
   const dt = new Date(t);
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+  return dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
     ? t / DAY_MS
     : null;
 }
@@ -72,13 +87,10 @@ function dateParts(day) {
 }
 
 function parseDates(strings) {
-  let best = null, bestOk = -1;
-  for (const fmt of FORMATS) {
-    const parsed = strings.map((s) => parseWith(fmt, s));
-    const ok = parsed.filter((x) => x !== null).length;
-    if (ok > bestOk) { best = parsed; bestOk = ok; }
-  }
-  return best.map((day) => (day === null ? null : dateParts(day)));
+  return strings.map((s) => {
+    const day = parseWith(FORMAT, s);
+    return day === null ? null : dateParts(day);
+  });
 }
 
 /** Rows stay in CSV order (newest first). */
@@ -86,7 +98,8 @@ export function parseHistory(text) {
   const [header, ...body] = parseCsv(text);
   const ti = header ? header.findIndex((h) => h.trim() === "Title") : -1;
   const di = header ? header.findIndex((h) => h.trim() === "Date") : -1;
-  if (ti < 0 || di < 0) throw new Error("CSV must contain 'Title' and 'Date' columns");
+  if (ti < 0 || di < 0)
+    throw new Error("CSV must contain 'Title' and 'Date' columns");
 
   const raw = body
     .map((r) => ({ title: (r[ti] ?? "").trim(), date: (r[di] ?? "").trim() }))
@@ -94,6 +107,9 @@ export function parseHistory(text) {
   const dates = parseDates(raw.map((r) => r.date));
   const rows = [];
   raw.forEach((r, i) => dates[i] && rows.push({ title: r.title, ...dates[i] }));
+  const bad = raw.length - rows.length;
+  if (bad > 0)
+    throw new Error(`${bad} of ${raw.length} rows have dates that are not in m/d/yy format.`);
   if (!rows.length) throw new Error("No valid rows found");
   return rows;
 }
@@ -113,7 +129,9 @@ function splitYear(rows, year, titleInfo = null) {
   }
   const isSeries = (t) =>
     t.includes(":") &&
-    (t.split(":").length - 1 >= 2 || EPISODE_HINT.test(t) || byPrefix.get(prefix(t)).size >= 3);
+    (t.split(":").length - 1 >= 2 ||
+      EPISODE_HINT.test(t) ||
+      byPrefix.get(prefix(t)).size >= 3);
 
   const selected = rows
     .filter((r) => r.year === year)
@@ -121,8 +139,21 @@ function splitYear(rows, year, titleInfo = null) {
       const heuristicSeries = isSeries(r.title);
       const lookupKey = heuristicSeries ? prefix(r.title) : r.title;
       const mt = titleInfo?.get(lookupKey)?.media_type;
-      const kind = r.title.startsWith("WWE") || r.title.includes("Royal Rumble") || r.title.includes("Backlash") || mt === "tv" ? "series" : mt === "movie" ? "movie" : heuristicSeries ? "series" : "movie";
-      const key = kind === "series" && r.title.includes(":") ? prefix(r.title) : lookupKey;
+      const kind =
+        r.title.startsWith("WWE") ||
+        r.title.includes("Royal Rumble") ||
+        r.title.includes("Backlash") ||
+        mt === "tv"
+          ? "series"
+          : mt === "movie"
+            ? "movie"
+            : heuristicSeries
+              ? "series"
+              : "movie";
+      const key =
+        kind === "series" && r.title.includes(":")
+          ? prefix(r.title)
+          : lookupKey;
       return { ...r, kind, key, lookupKey };
     });
   return {
@@ -174,7 +205,11 @@ function longestStreak(selected) {
       start = days[i];
     }
   }
-  return { start_date: iso(best.start), end_date: iso(best.end), days: best.days };
+  return {
+    start_date: iso(best.start),
+    end_date: iso(best.end),
+    days: best.days,
+  };
 }
 
 function topSeries(series, n = 5) {
@@ -186,13 +221,21 @@ function topSeries(series, n = 5) {
     g.set(r.key, e);
   }
   return [...g.values()]
-    .sort((a, b) => b.plays - a.plays || b.last - a.last || a.title.localeCompare(b.title))
+    .sort(
+      (a, b) =>
+        b.plays - a.plays || b.last - a.last || a.title.localeCompare(b.title),
+    )
     .slice(0, n)
-    .map((e) => ({ title: e.title, plays: e.plays, last_watched: iso(e.last) }));
+    .map((e) => ({
+      title: e.title,
+      plays: e.plays,
+      last_watched: iso(e.last),
+    }));
 }
 
 function recentMovies(movies, n = 5) {
-  const seen = new Set(), out = [];
+  const seen = new Set(),
+    out = [];
   for (const r of [...movies].sort((a, b) => b.day - a.day)) {
     if (seen.has(r.title)) continue;
     seen.add(r.title);
@@ -215,13 +258,16 @@ function firstLast(selected) {
 
 function genreStats(selected, titleInfo) {
   const inc = (m, g) => m.set(g, (m.get(g) ?? 0) + 1);
-  const byViews = new Map(), byTitle = new Map(), uniqueInfo = new Map();
+  const byViews = new Map(),
+    byTitle = new Map(),
+    uniqueInfo = new Map();
   for (const r of selected) {
     const info = titleInfo.get(r.lookupKey ?? r.key);
     for (const g of info?.genres ?? []) inc(byViews, g);
     if (!uniqueInfo.has(r.key)) uniqueInfo.set(r.key, info);
   }
-  for (const [, v] of uniqueInfo) for (const g of v?.genres ?? []) inc(byTitle, g);
+  for (const [, v] of uniqueInfo)
+    for (const g of v?.genres ?? []) inc(byTitle, g);
   const toList = (m) =>
     [...m]
       .map(([genre, count]) => ({ genre, count }))

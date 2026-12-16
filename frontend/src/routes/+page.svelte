@@ -4,7 +4,12 @@
   import "@fontsource/figtree/800.css";
   import { fetchGenres, warmServer } from "../lib/api.js";
   import { renderCards } from "../lib/cards.js";
-  import { parseHistory, availableYears, titlesForYear, buildWrapped } from "../lib/wrapped.js";
+  import {
+    parseHistory,
+    availableYears,
+    titlesForYear,
+    buildWrapped,
+  } from "../lib/wrapped.js";
   import "../app.css";
   import { onMount } from "svelte";
 
@@ -38,7 +43,7 @@
   onMount(() => {
     warmServer();
   });
-  
+
   async function build(y) {
     const run = ++latest;
     error = "";
@@ -51,6 +56,7 @@
       for (let i = 0; i < missing.length; i += GENRE_BATCH_SIZE) {
         const batch = missing.slice(i, i + GENRE_BATCH_SIZE);
         const info = await fetchGenres(batch);
+        console.log(info);
         if (run !== latest) return;
         for (const k of batch)
           genreCache.set(k, Object.hasOwn(info, k) ? info[k] : null);
@@ -61,6 +67,7 @@
         new Map(keys.map((k) => [k, genreCache.get(k)])),
       );
       year = y;
+      console.log(data.genres.unmatched_titles)
       await Promise.all([
         document.fonts.load("800 100px Figtree"),
         document.fonts.load("700 40px Figtree"),
@@ -222,8 +229,11 @@
   <footer class="footer">
     <p>© 2026 <a href="/">japanj</a>™. All Rights Reserved.</p>
     <p>
-      This product uses the TMDB API but is not endorsed or certified by TMDB
-      (<a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
+      This product uses the TMDB API but is not endorsed or certified by TMDB (<a
+        href="https://www.themoviedb.org"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         https://www.themoviedb.org
       </a>).
     </p>
@@ -369,9 +379,9 @@
     display: block;
   }
   .seg {
-    display: flex;            /* was inline-flex */
+    display: flex; /* was inline-flex */
     width: fit-content;
-    margin: 0 0 20px auto;    /* auto left margin pushes it to the right */
+    margin: 0 0 20px auto; /* auto left margin pushes it to the right */
     padding: 4px;
     gap: 4px;
     border-radius: 999px;
