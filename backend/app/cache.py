@@ -9,7 +9,7 @@ import httpx
 
 from . import config
 
-MISS_TTL = 24 * 3600  # retry misses daily; TMDB search results and matching can change
+MISS_TTL = 7 * 24 * 3600  # retry misses daily; TMDB search results and matching can change
 CHUNK = 100
 WRITE_BATCH = 50
 
