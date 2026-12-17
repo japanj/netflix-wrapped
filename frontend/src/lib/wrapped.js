@@ -9,7 +9,7 @@ const DAY_NAMES = [
   "Saturday",
   "Sunday",
 ];
-const EPISODE_HINT = /:\s*"|:\s*(?:season|series|episode)\b/i;
+const EPISODE_HINT = /:\s*"|:\s*(?:season|series|episode|chapter)\b/i;
 
 const iso = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 const uniq = (a) => new Set(a).size;

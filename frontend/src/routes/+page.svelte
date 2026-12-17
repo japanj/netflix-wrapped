@@ -53,13 +53,19 @@
     try {
       const keys = titlesForYear(rows, y);
       const missing = keys.filter((k) => !genreCache.has(k));
-      for (let i = 0; i < missing.length; i += GENRE_BATCH_SIZE) {
-        const batch = missing.slice(i, i + GENRE_BATCH_SIZE);
-        const info = await fetchGenres(batch);
-        console.log(info);
+      try {
+        for (let i = 0; i < missing.length; i += GENRE_BATCH_SIZE) {
+          const batch = missing.slice(i, i + GENRE_BATCH_SIZE);
+          const info = await fetchGenres(batch);
+          if (run !== latest) return;
+          for (const k of batch) {
+            genreCache.set(k, Object.hasOwn(info, k) ? info[k] : null);
+          }
+        }
+      } catch (e) {
         if (run !== latest) return;
-        for (const k of batch)
-          genreCache.set(k, Object.hasOwn(info, k) ? info[k] : null);
+        console.error(e);
+        error = "Genres are unavailable right now; showing your other stats.";
       }
       const data = buildWrapped(
         rows,
