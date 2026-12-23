@@ -1,4 +1,4 @@
-const API = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+const API = (import.meta.env.VITE_API_URL).replace(/\/$/, '');
 const REQUEST_TIMEOUT_MS = 45_000;
 const RETRY_DELAY_MS = 1_500;
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
@@ -20,7 +20,7 @@ async function postGenresOnce(titles) {
   }
 }
 
-/** Sends unique titles only (no dates). Returns { [title]: { genres: [...] } | null }. */
+// Sends unique titles only (no dates). Returns { [title]: { genres: [...] } | null }. */
 export async function fetchGenres(titles) {
   let res;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -52,7 +52,7 @@ export async function fetchGenres(titles) {
   }
   return res.json();
 }
-/** Fire-and-forget ping to wake up a sleeping Render free instance. */
+// Fire-and-forget ping to wake up a sleeping Render free instance.
 export function warmServer() {
   fetch(`${API}/api/health`).catch(() => {});
 }

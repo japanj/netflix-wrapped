@@ -41,7 +41,7 @@
   const genreCache = new Map(); // title -> genres, so changing year only asks for new titles
 
   onMount(() => {
-    warmServer();
+    warmServer(); // wake backend(render) instance
   });
 
   async function build(y) {
@@ -51,7 +51,7 @@
     slow = false;
     const timer = setTimeout(() => (slow = true), 6000);
     try {
-      const keys = titlesForYear(rows, y);
+      const keys = titlesForYear(rows, y); // get unique title
       const missing = keys.filter((k) => !genreCache.has(k));
       try {
         for (let i = 0; i < missing.length; i += GENRE_BATCH_SIZE) {
@@ -90,6 +90,7 @@
     }
   }
 
+  // upload view activity file
   async function pick(f) {
     if (!f) return;
     if (f.size > MAX_FILE_BYTES) {
